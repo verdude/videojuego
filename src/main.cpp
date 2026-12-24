@@ -46,7 +46,7 @@ init_fighter_definition(SpriteSheet* sheet)
 }
 
 static std::shared_ptr<FighterDefinition>
-load_fighter_definition(AssetStore& asset_store, const char* name = "pikachu")
+load_fighter_definition(AssetStore& asset_store, const char* name)
 {
   auto sheet = asset_store.get_sheet(name);
   if (sheet == nullptr) {
@@ -85,7 +85,7 @@ main()
   auto simulatable_time = 0.0;
 
   // Load a fighter
-  auto pikachu = load_fighter_definition(asset_store);
+  auto pikachu = load_fighter_definition(asset_store, "pikachu");
   if (!pikachu) {
     return 1;
   }

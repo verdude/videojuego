@@ -7,11 +7,19 @@
 
         "two": false,
         "three": false,
-        "four": false,
-        "up": false,
-        "down": false,
-        "forward": false,
-        "back": false
+        "four": false
+      }
+    ]
+  },
+  {
+    "name": "two",
+    "steps": [
+      {
+        "two": true,
+
+        "one": false,
+        "three": false,
+        "four": false
       }
     ]
   }
