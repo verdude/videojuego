@@ -1,35 +1,58 @@
 #pragma once
 
 #include "../animation/animationclip.hpp"
-#include "../input/input.hpp"
+#include "command.hpp"
 
-#include <cstdint>
+#include <cstddef>
 #include <optional>
+#include <string>
+#include <vector>
 
-class MoveDefinition
+using MoveId = std::size_t;
+
+struct TickWindow
 {
-  uint32_t damage;
-  AnimationClip* animation;
-  // TODO: determine whether can update facing during move
+  Tick begin;
+  Tick end;
 
-public:
-  MoveDefinition(uint32_t, AnimationClip*);
-  const AnimationClip* get_animation() const;
-  std::size_t total_frames() const;
-  std::optional<MoveDefinition> next() const;
+  bool contains(Tick tick) const { return begin <= tick && tick < end; }
 };
 
-class MoveState
+// Bindings are ordered by priority in the move file. Input can open before
+// execution, allowing a completed command to wait inside this move.
+struct Transition
 {
-  MoveDefinition& move;
-  std::size_t current_frame;
-  double frame_millis;
+  CommandId command;
+  MoveId target;
+  TickWindow input;
+  TickWindow execute;
+};
 
-public:
-  MoveState(MoveDefinition&);
-  MoveState(MoveDefinition&, bool);
+struct MoveDefinition
+{
+  std::string name;
+  const AnimationClip* animation;
+  std::uint32_t damage;
+  Tick duration;
+  bool auto_facing;
+  std::vector<Transition> cancels;
+};
+
+struct BufferedCancel
+{
+  std::size_t transition;
+  CommandEvent event;
+};
+
+// Replacing a MoveState also discards its pending cancel, even when the next
+// move uses the very same definition.
+struct MoveState
+{
+  const MoveDefinition* move;
+  Tick elapsed = 0;
+  std::optional<BufferedCancel> pending = std::nullopt;
+
   const AnimationFrame& frame() const;
-  bool complete() const;
-  bool can_auto_facing() const;
-  void tick();
+  bool complete() const { return elapsed >= move->duration; }
+  bool can_auto_facing() const { return move->auto_facing || complete(); }
 };

@@ -1,0 +1,6 @@
+[
+  { "name": "one", "steps": [{ "one": true }] },
+  { "name": "one_two", "steps": [{ "one": true }, { "two": true }] },
+  { "name": "one_left", "steps": [{ "one": true }, { "back": true }] },
+  { "name": "one_two_one", "steps": [{ "one": true }, { "two": true }, { "one": true }] }
+]

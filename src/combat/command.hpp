@@ -3,13 +3,12 @@
 #include "../input/held.hpp"
 
 #include <cstdint>
-#include <iostream>
-#include <stdexcept>
+#include <optional>
+#include <span>
 #include <string>
 #include <vector>
 
 using CommandId = uint16_t;
-using Tick = uint64_t;
 
 /**
  * The direction the fighter is facing.
@@ -65,7 +64,7 @@ enum class Requirement
  */
 struct Step
 {
-  // TODO: trigger requirements, timing, etc.
+  Tick min_hold_ticks = 0;
   /**
    * The complete mapping for this step.
    */
@@ -83,7 +82,9 @@ struct Step
   /**
    * Determine whether currently held buttons match this step's requirements.
    */
-  bool match(const Held&, Facing, Tick) const;
+  bool match(const Held&, std::span<const Input>, Facing, Tick) const;
+  bool requires_press(Control, Facing) const;
+  bool operator==(const Step&) const = default;
 };
 
 /**
@@ -93,6 +94,8 @@ struct Command
 {
   std::string name;
   std::vector<Step> steps;
+  std::optional<Tick> max_gap_ticks;
+  std::optional<Tick> max_total_ticks;
 };
 
 /**
@@ -110,4 +113,5 @@ struct CommandEvent
    * The tick during which the full command was completed and matched.
    */
   Tick completedAt;
+  Tick startedAt;
 };

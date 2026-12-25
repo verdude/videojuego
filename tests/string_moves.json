@@ -1,0 +1,23 @@
+{
+  "neutral": "idle",
+  "walk": "walk",
+  "actions": [{ "command": "one", "target": "first" }],
+  "moves": [
+    { "name": "idle", "animation": "neutral", "duration_ticks": 24, "auto_facing": true },
+    { "name": "walk", "animation": "walk", "duration_ticks": 24, "auto_facing": true },
+    {
+      "name": "first", "animation": "punch", "duration_ticks": 10,
+      "cancels": [
+        { "command": "one_two", "target": "second", "input": [1, 4], "execute": [5, 6] },
+        { "command": "one_left", "target": "third", "input": [1, 8], "execute": [1, 8] }
+      ]
+    },
+    {
+      "name": "second", "animation": "punch", "duration_ticks": 10,
+      "cancels": [
+        { "command": "one_two_one", "target": "third", "input": [1, 5], "execute": [1, 5] }
+      ]
+    },
+    { "name": "third", "animation": "punch", "duration_ticks": 10 }
+  ]
+}

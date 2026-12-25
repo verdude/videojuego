@@ -2,25 +2,20 @@
   {
     "name": "one",
     "steps": [
-      {
-        "one": true,
-
-        "two": false,
-        "three": false,
-        "four": false
-      }
+      { "one": true, "two": false, "three": false, "four": false }
     ]
   },
   {
     "name": "two",
     "steps": [
-      {
-        "two": true,
-
-        "one": false,
-        "three": false,
-        "four": false
-      }
+      { "two": true, "one": false, "three": false, "four": false }
+    ]
+  },
+  {
+    "name": "one_two",
+    "steps": [
+      { "one": true, "two": false, "three": false, "four": false },
+      { "two": true, "one": false, "three": false, "four": false }
     ]
   }
 ]

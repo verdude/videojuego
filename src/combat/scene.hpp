@@ -4,9 +4,7 @@
 #include "../graphics/graphics.hpp"
 #include "../input/inputcontroller.hpp"
 #include "../input/keyboardcontroller.hpp"
-#include "commandrecognizer.hpp"
 #include "fighter.hpp"
-#include "scene.hpp"
 
 #include <memory>
 #include <vector>
@@ -21,8 +19,6 @@ private:
 
   std::unique_ptr<InputController> player_controller;
   std::unique_ptr<InputController> other_controller;
-
-  CommandRecognizer cmd_recognizer;
 
 public:
   FightScene(std::unique_ptr<InputController>,

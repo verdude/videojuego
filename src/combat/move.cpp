@@ -1,81 +1,19 @@
 #include "move.hpp"
 
-#include "../animation/animationclip.hpp"
-
-#include <algorithm>
-#include <stdexcept>
-
-MoveDefinition::MoveDefinition(std::uint32_t damage_, AnimationClip* animation_)
-  : damage(damage_)
-  , animation(animation_)
-{
-  if (animation == nullptr || animation->num_frames() == 0) {
-    throw std::invalid_argument("A move requires a nonempty animation");
-  }
-}
-
-const AnimationClip*
-MoveDefinition::get_animation() const
-{
-  return animation;
-}
-
-std::size_t
-MoveDefinition::total_frames() const
-{
-  return animation->num_frames();
-}
-
-std::optional<MoveDefinition>
-MoveDefinition::next() const
-{
-  return std::nullopt;
-}
-
-MoveState::MoveState(MoveDefinition& move_)
-  : move(move_)
-  , current_frame(0)
-  , frame_millis(0)
-{
-}
-
 const AnimationFrame&
 MoveState::frame() const
 {
-  // Clamp the index to the last valid frame so completed moves keep their final
-  // pose. Otherwise, we accidentally return an invalid frame, which crashes.
-  return move.get_animation()->frame(
-    std::min(current_frame, move.total_frames() - 1));
-}
-
-bool
-MoveState::complete() const
-{
-  return move.total_frames() <= current_frame;
-}
-
-bool
-MoveState::can_auto_facing() const
-{
-  // TODO: MoveDefinition#can_turn || complete
-  return complete();
-}
-
-void
-MoveState::tick()
-{
-  // Stop at completion so repeated ticks cannot overflow the frame counter.
-  if (complete()) {
-    frame_millis = 0;
-    current_frame = 0;
-    return;
+  // Aseprite durations are milliseconds. Compare in 1/60 ms units so that
+  // 100 ms is exactly six simulation ticks. Hold the last pose in recovery.
+  const auto& clip = *move->animation;
+  Tick time = elapsed * 1000;
+  for (std::size_t i = 0; i + 1 < clip.num_frames(); ++i) {
+    const auto& frame = clip.frame(i);
+    const Tick duration = static_cast<Tick>(frame.duration) * 60;
+    if (time < duration) {
+      return frame;
+    }
+    time -= duration;
   }
-
-  // TODO: no magic
-  frame_millis += 1000.0 / 60.0;
-  auto duration = frame().duration;
-  if (frame_millis >= duration) {
-    ++current_frame;
-    frame_millis -= duration;
-  }
+  return clip.frame(clip.num_frames() - 1);
 }

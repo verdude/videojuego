@@ -22,30 +22,61 @@ enough time has accrued - this is indicative of poor performance.
 
 ### Input
 
-Inputs are collected in the loop from SDL and converted into in-game commands. This bit is
-currently in development.
+Player 1 moves with A/D and attacks with J/K. Player 2 uses the left/right
+arrows and numpad 0/1. Tap J, release it, then tap K to try the two-hit string.
+
+Each fighter owns its own `RecognitionState`. The shared `CommandRecognizer`
+advances partial matches using the current tick's input changes and held buttons.
+It reports every completed command once. It never replays the history buffer.
+A step uses the fighter's facing when that step completes. Turning does not
+reinterpret earlier steps.
+
+In [commands.json](data/commands.json), a step maps button names to requirements.
+A value of `true` requires down, `false` requires up, and omitted buttons are free.
+A press of a required button triggers a chord. A step with only up requirements
+needs a release. A wrong press breaks an unfinished sequence, but releasing a
+button between taps is fine. Each sequence can advance one step per tick.
+
+Optional `max_gap_ticks` and `max_total_ticks` are inclusive limits between
+successive steps and from the first to last step. Omit them for untimed input.
+A hold step such as `{"buttons":{"back":true},"min_hold_ticks":5}` completes
+once, five ticks after the last required button went down.
 
 ### Moves
 
-The goal is to have lots of variety in movesets for the characters, with full tekken-style combos.
+[FighterDefinition](src/combat/fighterdefinition.cpp) loads [moves.json](data/moves.json)
+and resolves animation tags, command names, and move names at startup.
+The first eligible binding in the relevant list wins. Neutral and walk use
+`actions`. Every other move uses only its own `cancels`, so omitting that list
+locks the fighter into the move until completion.
 
-Every move will have multiple phases. For example:
+The jab starts on One. The same press starts matching One, Two. A later Two
+can match both the standalone attack and the string. During the jab only the
+string is eligible. Windows use zero-based simulation ticks and exclude the end.
 
-- startup
-- active
-- recovery
+| Jab tick | Result of completing One, Two |
+| --- | --- |
+| 1–18 | Buffer the finisher and execute on tick 19 even if both buttons are released. |
+| 19–23 | Cancel into the finisher immediately. |
+| 24–27 | Reject the follow-up. |
+| 28 | The jab has finished. A fresh Two starts a standalone straight. |
 
-Only the `active` phase will contains hitboxes that do damage. An AnimationClip
-(src/animation/animationclip.hpp) is the full animation for the move and will be rendered according
-to the frame duration as specified in the aseprite export.
-The `MoveState` class in `src/combat/move.hpp` keeps track of which frame
-should be rendered in the current tick. It is held by the `Fighter` in `src/combat/fighter.hpp`.
+`MoveResolver` checks these windows every tick, including idle ticks. A move
+has one pending cancel. A higher-priority binding can replace it. Changing moves
+discards the pending cancel. Longer strings can retain an unfinished prefix
+through a cancel, including a buffered one. A new move accepts its next input
+from the following tick. The tests in `tests/string_moves.json` show branching
+and a three-attack string.
 
-Active phases are currently deduced by the presence of a hitbox.
-Need to determine how to label the animations with additional metadata, such as:
-- frames during which input is accepted
-- cancellable frames and inputs
-- combo sequences
+`duration_ticks` sets gameplay duration at 60 Hz. Neutral and walk loop. Other
+moves return to neutral on completion. Aseprite durations determine the visible
+pose, with the final pose held through extra recovery. `auto_facing` defaults
+to false. Both fighters advance their clocks before turning toward each other
+and reading relative inputs. Equal positions preserve the last facing.
+
+The three sample attacks use the existing punch animation. Damage is metadata
+for future collision resolution. Run `make test` for the input, move, and ring
+buffer tests, or `make test CTEST_FLAGS='-L resolver'` for the move tests alone.
 
 ## Graphics
 
@@ -64,8 +95,7 @@ from the rest of the program.
 
 ### Animation
 
-Moves are strongly tied to their animation, which defines the core of their behavior.
-A `MoveDefinition` is created for each tag in the aseprite export.
+Each move references an animation tag. Several moves can share a clip.
 
 Aseprite is the source of truth and the game engine relies on the export metadata to determine
 hitboxes, hurtboxes and animations. There is a fork of aseprite available that allows creation of
@@ -81,8 +111,7 @@ is to load all spritesheets at startup and destroy them all when the program exi
 
 `src/animation/spritesheet.hpp` parses the animations from the aseprite json export into
 AnimationClips which contain the full sequence of frames for that specific animation. Aseprite tags
-are used to specify the beginning and end of an animation. The name of the tag corresponds to the
-name of the move/action that an entity can take. The name of the spritesheet corresponds to the name
+are used to specify the beginning and end of an animation. The name of the spritesheet corresponds to the name
 of the in-game entity.
 
 ## Plans in order of priority

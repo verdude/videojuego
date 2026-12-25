@@ -1,0 +1,48 @@
+{
+  "neutral": "neutral",
+  "walk": "walk",
+  "actions": [
+    { "command": "one", "target": "jab" },
+    { "command": "two", "target": "straight" }
+  ],
+  "moves": [
+    {
+      "name": "neutral",
+      "animation": "neutral",
+      "duration_ticks": 24,
+      "auto_facing": true
+    },
+    {
+      "name": "walk",
+      "animation": "walk",
+      "duration_ticks": 24,
+      "auto_facing": true
+    },
+    {
+      "name": "jab",
+      "animation": "punch",
+      "duration_ticks": 28,
+      "damage": 1,
+      "cancels": [
+        {
+          "command": "one_two",
+          "target": "finisher",
+          "input": [1, 24],
+          "execute": [19, 24]
+        }
+      ]
+    },
+    {
+      "name": "straight",
+      "animation": "punch",
+      "duration_ticks": 30,
+      "damage": 2
+    },
+    {
+      "name": "finisher",
+      "animation": "punch",
+      "duration_ticks": 32,
+      "damage": 3
+    }
+  ]
+}

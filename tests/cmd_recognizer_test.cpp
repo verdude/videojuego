@@ -68,6 +68,7 @@ protected:
   std::filesystem::path config_path;
   std::unique_ptr<CommandRecognizer> recognizer;
   ScriptedController controller;
+  RecognitionState state;
 
   void SetUp() override
   {
@@ -108,12 +109,24 @@ protected:
     recognizer->load();
   }
 
+  std::vector<CommandEvent> recognize(Tick tick,
+                                      std::initializer_list<Edge> edges = {},
+                                      Facing facing = Facing::Right)
+  {
+    controller.frame(tick, edges);
+    return recognizer->recognize(state, controller, facing, tick);
+  }
+
   std::optional<CommandEvent> frame(Tick tick,
                                     std::initializer_list<Edge> edges = {},
                                     Facing facing = Facing::Right)
   {
-    controller.frame(tick, edges);
-    return recognizer->recognize(controller, facing, tick);
+    const auto matches = recognize(tick, edges, facing);
+    EXPECT_LE(matches.size(), 1u);
+    if (matches.empty()) {
+      return std::nullopt;
+    }
+    return matches.front();
   }
 
   void expect_event(const std::optional<CommandEvent>& event,
@@ -435,22 +448,26 @@ TEST_F(CmdRecognizerPlayers, HoldingOnOneControllerDoesNotSuppressAnother)
 {
   load(one_config);
   ScriptedController second;
+  RecognitionState other;
   expect_event(frame(1, { { Control::One, pressed } }), 1);
   second.frame(1, { { Control::One, pressed } });
-  expect_event(recognizer->recognize(second, Facing::Right, 1), 1);
+  auto events = recognizer->recognize(other, second, Facing::Right, 1);
+  ASSERT_EQ(events.size(), 1u);
+  expect_event(events.front(), 1);
   EXPECT_FALSE(frame(2));
   second.frame(2);
-  EXPECT_FALSE(recognizer->recognize(second, Facing::Right, 2));
+  EXPECT_TRUE(recognizer->recognize(other, second, Facing::Right, 2).empty());
 }
 
 TEST_F(CmdRecognizerPlayers, PartialSequenceCannotBeSharedBetweenControllers)
 {
   load(motion_config);
   ScriptedController second;
+  RecognitionState other;
   frame(1, { { Control::Down, pressed } });
   frame(2, { { Control::Right, pressed } });
   second.frame(3, { { Control::Right, pressed }, { Control::One, pressed } });
-  EXPECT_FALSE(recognizer->recognize(second, Facing::Right, 3));
+  EXPECT_TRUE(recognizer->recognize(other, second, Facing::Right, 3).empty());
   expect_event(
     frame(3, { { Control::Down, released }, { Control::One, pressed } }), 3);
 }
@@ -491,6 +508,95 @@ TEST_F(CmdRecognizerLoading, ReloadReplacesPreviousDefinitions)
   EXPECT_FALSE(frame(1, { { Control::One, pressed } }));
   expect_event(
     frame(2, { { Control::One, released }, { Control::Two, pressed } }), 2, 0);
+}
+
+TEST_F(CmdRecognizerLoading, ReloadDropsPrefixesFromPreviousDefinitions)
+{
+  load(motion_config);
+  EXPECT_FALSE(frame(1, { { Control::Down, pressed } }));
+  write_config(one_config);
+  recognizer->load();
+  expect_event(frame(2, { { Control::One, pressed } }), 2);
+}
+
+TEST_F(CmdRecognizerChords, AllOverlappingCandidatesReachResolver)
+{
+  load(R"([
+    {"name":"one", "steps":[{"one":true}]},
+    {"name":"forward_one", "steps":[{"forward":true, "one":true}]}
+  ])");
+  const auto events =
+    recognize(0, { { Control::Right, pressed }, { Control::One, pressed } });
+  ASSERT_EQ(events.size(), 2u);
+  EXPECT_NE(events[0].command, events[1].command);
+  EXPECT_TRUE(recognize(1).empty());
+}
+
+TEST_F(CmdRecognizerEvents, ReleasingAnExcludedButtonDoesNotTriggerAnAttack)
+{
+  load(R"([{"name":"one","steps":[{"one":true,"two":false}]}])");
+  EXPECT_FALSE(
+    frame(0, { { Control::One, pressed }, { Control::Two, pressed } }));
+  EXPECT_FALSE(frame(1, { { Control::Two, released } }));
+}
+
+TEST_F(CmdRecognizerSequences, ShortCommandDoesNotConsumeLongerPrefixes)
+{
+  load(R"([
+    {"name":"one","steps":[{"one":true}]},
+    {"name":"one_two","steps":[{"one":true},{"two":true}]},
+    {"name":"one_two_three","steps":[{"one":true},{"two":true},{"three":true}]}
+  ])");
+  expect_event(frame(0, { { Control::One, pressed } }), 0);
+  EXPECT_FALSE(frame(1, { { Control::One, released } }));
+  EXPECT_FALSE(frame(1000));
+  expect_event(frame(1001, { { Control::Two, pressed } }), 1001, 1);
+  expect_event(frame(1002, { { Control::Three, pressed } }), 1002, 2);
+  EXPECT_FALSE(frame(1003, { { Control::Three, released } }));
+  EXPECT_FALSE(frame(1004, { { Control::Three, pressed } }));
+}
+
+TEST_F(CmdRecognizerSequences, WrongPressBreaksPrefixAndCanStartAnother)
+{
+  load(R"([
+    {"name":"one_two","steps":[{"one":true},{"two":true}]},
+    {"name":"three_two","steps":[{"three":true},{"two":true}]}
+  ])");
+  EXPECT_FALSE(frame(0, { { Control::One, pressed } }));
+  EXPECT_FALSE(frame(1, { { Control::Three, pressed } }));
+  expect_event(frame(2, { { Control::Two, pressed } }), 2, 1);
+}
+
+TEST_F(CmdRecognizerSequences,
+       ACompletedPatternResetsEvenWhenLastStepMatchesFirst)
+{
+  load(R"([{"name":"double_one","steps":[{"one":true},{"one":true}]}])");
+  EXPECT_FALSE(frame(0, { { Control::One, pressed } }));
+  EXPECT_FALSE(frame(1, { { Control::One, released } }));
+  expect_event(frame(2, { { Control::One, pressed } }), 2);
+  EXPECT_FALSE(frame(3, { { Control::One, released } }));
+  EXPECT_FALSE(frame(4, { { Control::One, pressed } }));
+}
+
+TEST_F(CmdRecognizerSequences, EachStepUsesFacingAtTheTimeOfInput)
+{
+  load(
+    R"([{"name":"turn","steps":[{"forward":true},{"forward":true,"one":true}]}])");
+  EXPECT_FALSE(frame(1, { { Control::Right, pressed } }, Facing::Right));
+  EXPECT_FALSE(frame(2, { { Control::Right, released } }, Facing::Left));
+  expect_event(frame(3,
+                     { { Control::Left, pressed }, { Control::One, pressed } },
+                     Facing::Left),
+               3);
+}
+
+TEST_F(CmdRecognizerTiming, ExpiredPrefixDoesNotEmulateAHeldFirstStep)
+{
+  load(
+    R"([{"name":"one_two","max_gap_ticks":2,"steps":[{"one":true},{"two":true}]}])");
+  EXPECT_FALSE(frame(0, { { Control::One, pressed } }));
+  EXPECT_FALSE(frame(3));
+  EXPECT_FALSE(frame(4, { { Control::Two, pressed } }));
 }
 
 } // namespace

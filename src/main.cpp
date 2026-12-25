@@ -10,41 +10,6 @@
 #include <memory>
 #include <vector>
 
-/*
- * returns nullptr if any animation is missing.
- */
-static std::shared_ptr<FighterDefinition>
-init_fighter_definition(SpriteSheet* sheet)
-{
-  auto init_move = [sheet](int dmg, const char* animationtagname) {
-    auto* animation = sheet->get_animation(animationtagname);
-    if (animation == nullptr) {
-      std::cerr << "Failed to initialize move for spritesheet '"
-                << sheet->get_path() << "': animation tag '" << animationtagname
-                << "' was not found\n";
-    }
-    return MoveDefinition(static_cast<std::uint32_t>(dmg), animation);
-  };
-
-  auto punch = init_move(1, "punch");
-  if (punch.get_animation() == nullptr) {
-    return nullptr;
-  }
-  auto walk = init_move(1, "walk");
-  if (walk.get_animation() == nullptr) {
-    return nullptr;
-  }
-  auto neutral = init_move(1, "neutral");
-  if (neutral.get_animation() == nullptr) {
-    return nullptr;
-  }
-  auto block = init_move(1, "neutral");
-  if (block.get_animation() == nullptr) {
-    return nullptr;
-  }
-  return std::make_shared<FighterDefinition>(punch, walk, neutral, block);
-}
-
 static std::shared_ptr<FighterDefinition>
 load_fighter_definition(AssetStore& asset_store, const char* name)
 {
@@ -54,7 +19,14 @@ load_fighter_definition(AssetStore& asset_store, const char* name)
               << "' was not found\n";
     return nullptr;
   }
-  return init_fighter_definition(sheet);
+  try {
+    return std::make_shared<FighterDefinition>(
+      *sheet, "data/commands.json", "data/moves.json");
+  } catch (const std::exception& error) {
+    std::cerr << "Failed to load fighter " << name << ": " << error.what()
+              << '\n';
+    return nullptr;
+  }
 }
 
 static bool

@@ -17,7 +17,12 @@ buildPlayerKeymap()
   std::map<Control, SDL_Scancode> playerKeymap{};
   playerKeymap[Control::Left] = SDL_SCANCODE_A;
   playerKeymap[Control::Right] = SDL_SCANCODE_D;
+  playerKeymap[Control::Up] = SDL_SCANCODE_W;
+  playerKeymap[Control::Down] = SDL_SCANCODE_S;
   playerKeymap[Control::One] = SDL_SCANCODE_J;
+  playerKeymap[Control::Two] = SDL_SCANCODE_K;
+  playerKeymap[Control::Three] = SDL_SCANCODE_U;
+  playerKeymap[Control::Four] = SDL_SCANCODE_I;
   return playerKeymap;
 }
 
@@ -27,7 +32,12 @@ buildSecondaryKeymap()
   std::map<Control, SDL_Scancode> otherKeymap{};
   otherKeymap[Control::Left] = SDL_SCANCODE_LEFT;
   otherKeymap[Control::Right] = SDL_SCANCODE_RIGHT;
+  otherKeymap[Control::Up] = SDL_SCANCODE_UP;
+  otherKeymap[Control::Down] = SDL_SCANCODE_DOWN;
   otherKeymap[Control::One] = SDL_SCANCODE_KP_0;
+  otherKeymap[Control::Two] = SDL_SCANCODE_KP_1;
+  otherKeymap[Control::Three] = SDL_SCANCODE_KP_2;
+  otherKeymap[Control::Four] = SDL_SCANCODE_KP_3;
   return otherKeymap;
 }
 
@@ -41,12 +51,10 @@ texture_destination(Fighter& fighter)
   const float width = float(frame.spriteSourceW);
   const float offsetX = float(frame.drawOffset.x);
 
-  const Rect dest{
-    float(anchor.x) + (flip ? -offsetX - width : offsetX),
-    float(anchor.y) + float(frame.drawOffset.y),
-    width,
-    float(frame.spriteSourceH)
-  };
+  const Rect dest{ float(anchor.x) + (flip ? -offsetX - width : offsetX),
+                   float(anchor.y) + float(frame.drawOffset.y),
+                   width,
+                   float(frame.spriteSourceH) };
 
   return FighterRender{ frame, dest, flip };
 }
@@ -84,13 +92,14 @@ FightScene::update()
   player.advance_move_time();
   other.advance_move_time();
 
-  bool face_right = player.get_anchor().left_of(other.get_anchor());
-  player.update_facing(face_right);
-  other.update_facing(!face_right);
+  if (player.get_anchor().x != other.get_anchor().x) {
+    const bool face_right = player.get_anchor().left_of(other.get_anchor());
+    player.update_facing(face_right);
+    other.update_facing(!face_right);
+  }
 
-  player.update(player_controller->get_commands(),
-                player_controller->get_held());
-  other.update(other_controller->get_commands(), other_controller->get_held());
+  player.update(*player_controller, sim_tick);
+  other.update(*other_controller, sim_tick);
 
   ++sim_tick;
 }
@@ -108,11 +117,9 @@ FightScene::FightScene(std::unique_ptr<InputController> c1,
                        std::unique_ptr<InputController> c2,
                        std::shared_ptr<FighterDefinition> player_character,
                        std::shared_ptr<FighterDefinition> other_character)
-  : player(0, Vec2{ 50, 100 }, Facing::Right, player_character)
-  , other(1, Vec2{ 100, 100 }, Facing::Left, other_character)
+  : player(Vec2{ 50, 100 }, Facing::Right, player_character)
+  , other(Vec2{ 100, 100 }, Facing::Left, other_character)
   , player_controller(std::move(c1))
   , other_controller(std::move(c2))
-  , cmd_recognizer("data/commands.json")
 {
-  cmd_recognizer.load();
 }
