@@ -6,6 +6,35 @@
 #include <stdexcept>
 #include <string>
 
+namespace {
+
+std::vector<Box>
+read_boxes(const json& frame, const char* field, Vec2 pivot)
+{
+  std::vector<Box> boxes;
+  if (!frame.contains(field)) {
+    return boxes;
+  }
+  const auto& entries = frame.at(field);
+  if (!entries.is_array()) {
+    throw std::runtime_error(std::string("Expected array for ") + field);
+  }
+  for (const auto& entry : entries) {
+    const auto& b = entry.at("bounds");
+    Box box{ b.at("x").get<int>() - pivot.x,
+             b.at("y").get<int>() - pivot.y,
+             b.at("w").get<int>(),
+             b.at("h").get<int>() };
+    if (box.w <= 0 || box.h <= 0) {
+      throw std::runtime_error(std::string("Nonpositive box size in ") + field);
+    }
+    boxes.push_back(box);
+  }
+  return boxes;
+}
+
+} // namespace
+
 void
 SpriteSheet::load(const Texture* texture)
 {
@@ -55,9 +84,12 @@ SpriteSheet::load(const Texture* texture)
         .drawOffset = { sprite_source.at("x").get<int>() - pivot.x,
                         sprite_source.at("y").get<int>() - pivot.y },
         .texture = texture,
+        .hitboxes = read_boxes(frame, "hitboxes", pivot),
+        .hurtboxes = read_boxes(frame, "hurtboxes", pivot),
+        .pushboxes = read_boxes(frame, "pushboxes", pivot),
       });
     }
-    animations.insert({ name, clip });
+    animations.emplace(name, std::move(clip));
   }
 }
 

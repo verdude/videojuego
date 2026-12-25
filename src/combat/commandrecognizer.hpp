@@ -46,7 +46,17 @@ public:
   // Advance once per simulation tick, including ticks without input. All
   // completions are candidates for one decision by the move resolver.
   std::vector<CommandEvent> recognize(RecognitionState&,
-                                      const InputController&,
+                                      const Held&,
+                                      std::span<const Input>,
                                       Facing,
                                       Tick) const;
+
+  std::vector<CommandEvent> recognize(RecognitionState& state,
+                                      const InputController& controller,
+                                      Facing facing,
+                                      Tick tick) const
+  {
+    return recognize(
+      state, controller.get_held(), controller.get_commands(), facing, tick);
+  }
 };

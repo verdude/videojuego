@@ -23,6 +23,12 @@
       "animation": "punch",
       "duration_ticks": 28,
       "damage": 1,
+      "on_hit": {
+        "reaction": "standing",
+        "hitstun_ticks": 20,
+        "pushback_px": 8,
+        "pushback_ticks": 4
+      },
       "cancels": [
         {
           "command": "one_two",
@@ -36,13 +42,27 @@
       "name": "straight",
       "animation": "punch",
       "duration_ticks": 30,
-      "damage": 2
+      "damage": 2,
+      "motion": [{ "ticks": [10, 18], "forward_px": 8 }],
+      "on_hit": {
+        "reaction": "standing",
+        "hitstun_ticks": 16,
+        "pushback_px": 16,
+        "pushback_ticks": 6
+      }
     },
     {
       "name": "finisher",
       "animation": "punch",
       "duration_ticks": 32,
-      "damage": 3
+      "damage": 3,
+      "motion": [{ "ticks": [14, 18], "forward_px": 4 }],
+      "on_hit": {
+        "reaction": "standing",
+        "hitstun_ticks": 24,
+        "pushback_px": 24,
+        "pushback_ticks": 8
+      }
     }
   ]
 }

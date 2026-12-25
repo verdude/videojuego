@@ -56,7 +56,8 @@ public:
   Graphics();
   bool init();
   SDL_Renderer* get_renderer() const;
-  void debug(const char*, bool = true);
+  void text(float x, float y, const char*);
+  void outline(Rect, SDL_Color);
   void present();
   void clear();
   void render_texture(const AnimationFrame*, const Rect*, bool);

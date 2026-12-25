@@ -4,7 +4,7 @@
 #include "../graphics/graphics.hpp"
 #include "../input/inputcontroller.hpp"
 #include "../input/keyboardcontroller.hpp"
-#include "fighter.hpp"
+#include "fightsimulation.hpp"
 
 #include <memory>
 #include <vector>
@@ -12,10 +12,9 @@
 class FightScene
 {
 private:
-  uint64_t sim_tick = 0;
-
-  Fighter player;
-  Fighter other;
+  FightSimulation initial;
+  FightSimulation simulation;
+  bool debug_boxes = false;
 
   std::unique_ptr<InputController> player_controller;
   std::unique_ptr<InputController> other_controller;
@@ -48,7 +47,7 @@ struct FighterRender
 };
 
 const FighterRender
-texture_destination(Fighter& fighter);
+texture_destination(const Fighter& fighter);
 
 } // namespace fight_scene_detail
 

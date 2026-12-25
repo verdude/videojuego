@@ -74,9 +74,25 @@ pose, with the final pose held through extra recovery. `auto_facing` defaults
 to false. Both fighters advance their clocks before turning toward each other
 and reading relative inputs. Equal positions preserve the last facing.
 
-The three sample attacks use the existing punch animation. Damage is metadata
-for future collision resolution. Run `make test` for the input, move, and ring
-buffer tests, or `make test CTEST_FLAGS='-L resolver'` for the move tests alone.
+The three sample attacks share the punch animation. The jab can cancel into
+the finisher even on a whiff. Motion, damage, stun and pushback are defined in
+[moves.json](data/moves.json).
+
+### Collision
+
+Each [simulation tick](src/combat/fightsimulation.cpp) advances both fighters,
+resolves grounded movement and then collects both hits before applying either.
+Fists that meet trade, just like two punches that reach opposing hurtboxes.
+Walking into a stationary fighter pushes them at one third of walking speed.
+
+Press **F1** to show pushboxes (blue), hurtboxes (green) and attack boxes
+(red when available, orange after connecting). The labels show move ticks
+or remaining stun. Press **R** to restart the round. See the
+[collision and timing guide](docs/combat-collision.md) for Aseprite setup,
+move tuning and replay behavior.
+
+Run `make test` for the full suite, or `make test CTEST_FLAGS='-L collision'`
+for collision tests alone.
 
 ## Graphics
 
@@ -98,8 +114,8 @@ from the rest of the program.
 Each move references an animation tag. Several moves can share a clip.
 
 Aseprite is the source of truth and the game engine relies on the export metadata to determine
-hitboxes, hurtboxes and animations. There is a fork of aseprite available that allows creation of
-hitboxes and hurtboxes directly on each frame here:
+hitboxes, hurtboxes, pushboxes and animations. The Aseprite fork supports
+editing all three box types directly on each frame.
 [https://github.com/verdude/aseprite](https://github.com/verdude/aseprite).
 
 Aseprite export pairs in `assets/\*.(json|png)` are loaded at startup. The convention is to make
@@ -118,7 +134,6 @@ of the in-game entity.
 
 - input handling
     - tekken-esque combos (more moves and engine support)
-- collision detection
 - adventure mode
     - engine support
     - story design

@@ -5,3 +5,4 @@ zig-pkg/
 *.xml
 build/
 *~
+.DS_Store

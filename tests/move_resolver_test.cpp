@@ -42,7 +42,7 @@ protected:
     keyboard.ingest(events, tick);
     player->advance_move_time();
     player->update_facing(face_right);
-    player->update(keyboard, tick++);
+    player->update(keyboard.get_commands(), tick++);
   }
 
   void idle_until(Tick next_tick)

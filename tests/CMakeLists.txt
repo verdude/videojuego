@@ -33,8 +33,7 @@ target_link_libraries(cmd_recognizer_tests PRIVATE
 include(GoogleTest)
 gtest_discover_tests(cmd_recognizer_tests PROPERTIES LABELS recognizer)
 
-add_executable(move_resolver_tests
-    move_resolver_test.cpp
+add_library(combat_test_support STATIC
     ../src/combat/commandrecognizer.cpp
     ../src/combat/command.cpp
     ../src/combat/fighterdefinition.cpp
@@ -46,13 +45,21 @@ add_executable(move_resolver_tests
     ../src/animation/spritesheet.cpp
     ../src/animation/animationclip.cpp
 )
-target_include_directories(move_resolver_tests PRIVATE ../src)
-target_link_libraries(move_resolver_tests PRIVATE
-    GTest::gtest_main SDL3::SDL3 SDL3_image::SDL3_image nlohmann_json::nlohmann_json
+target_include_directories(combat_test_support PUBLIC ../src)
+target_link_libraries(combat_test_support PUBLIC
+    SDL3::SDL3 SDL3_image::SDL3_image nlohmann_json::nlohmann_json
 )
+add_executable(move_resolver_tests move_resolver_test.cpp)
+target_link_libraries(move_resolver_tests PRIVATE combat_test_support GTest::gtest_main)
 gtest_discover_tests(move_resolver_tests
     WORKING_DIRECTORY "${PROJECT_SOURCE_DIR}"
     PROPERTIES LABELS resolver
+)
+add_executable(collision_tests collision_test.cpp ../src/combat/fightsimulation.cpp)
+target_link_libraries(collision_tests PRIVATE combat_test_support GTest::gtest_main)
+gtest_discover_tests(collision_tests
+    WORKING_DIRECTORY "${PROJECT_SOURCE_DIR}"
+    PROPERTIES LABELS collision
 )
 
 add_executable(ringbuffer_tests ringbuffer_test.cpp)

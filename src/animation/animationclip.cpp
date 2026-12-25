@@ -1,5 +1,8 @@
 #include "animationclip.hpp"
 
+#include <stdexcept>
+#include <utility>
+
 AnimationClip::AnimationClip(const char* n)
   : name(n)
   , animation_frames()
@@ -9,7 +12,11 @@ AnimationClip::AnimationClip(const char* n)
 void
 AnimationClip::insert(AnimationFrame frame)
 {
-  animation_frames.push_back(frame);
+  if (frame.duration <= 0) {
+    throw std::runtime_error("Nonpositive frame duration in " + name);
+  }
+  duration_ms += static_cast<std::uint64_t>(frame.duration);
+  animation_frames.push_back(std::move(frame));
 }
 
 const AnimationFrame&

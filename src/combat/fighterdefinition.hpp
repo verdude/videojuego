@@ -3,6 +3,7 @@
 #include "commandrecognizer.hpp"
 #include "move.hpp"
 
+#include <map>
 #include <string>
 #include <vector>
 
@@ -25,6 +26,7 @@ public:
 
   CommandRecognizer commands;
   std::vector<MoveDefinition> moves;
+  std::map<std::string, MoveDefinition> reactions;
   MoveId neutral;
   MoveId walk;
   std::vector<Action> actions;

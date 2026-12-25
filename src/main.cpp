@@ -99,7 +99,6 @@ main()
     // render the scene
     graphics.clear();
     scene.render(graphics, asset_store);
-    graphics.debug("welcome", false);
     graphics.present();
   }
 }

@@ -33,6 +33,68 @@ read_window(const json& value, const MoveDefinition& move)
   return window;
 }
 
+int
+distance_px(const json& value, const std::string& name)
+{
+  if (!value.is_number_integer() ||
+      value < std::numeric_limits<std::int16_t>::min() ||
+      value > std::numeric_limits<std::int16_t>::max()) {
+    throw std::runtime_error("Invalid pixel distance for " + name);
+  }
+  return value.get<int>();
+}
+
+MoveDefinition
+read_move(SpriteSheet& sheet, const json& entry)
+{
+  const auto name = entry.at("name").get<std::string>();
+  const auto tag = entry.at("animation").get<std::string>();
+  const auto* clip = sheet.get_animation(tag);
+  if (!clip || !clip->num_frames()) {
+    throw std::runtime_error("Missing or empty animation " + tag + " for " +
+                             name);
+  }
+  const auto duration = unsigned_value(entry.at("duration_ticks"), name);
+  constexpr auto limit = std::numeric_limits<std::uint32_t>::max();
+  if (!duration || duration > limit) {
+    throw std::runtime_error("Invalid duration for " + name);
+  }
+  MoveDefinition move{ name,        clip,
+                       duration,    entry.value("auto_facing", false),
+                       {},          {},
+                       std::nullopt };
+  if (entry.contains("motion")) {
+    if (!entry.at("motion").is_array()) {
+      throw std::runtime_error("Expected motion array for " + name);
+    }
+    for (const auto& segment : entry.at("motion")) {
+      const auto ticks = read_window(segment.at("ticks"), move);
+      if (!move.motion.empty() && ticks.begin < move.motion.back().ticks.end) {
+        throw std::runtime_error("Overlapping or unordered motion for " + name);
+      }
+      move.motion.push_back(
+        { ticks, distance_px(segment.at("forward_px"), name) });
+    }
+  }
+  if (entry.contains("damage") || entry.contains("on_hit")) {
+    const auto damage = unsigned_value(entry.at("damage"), name);
+    const auto& hit = entry.at("on_hit");
+    const auto stun = unsigned_value(hit.at("hitstun_ticks"), name);
+    const auto push = distance_px(hit.at("pushback_px"), name);
+    const auto ticks = unsigned_value(hit.at("pushback_ticks"), name);
+    if (damage > limit || !stun || stun > limit || push < 0 ||
+        (push && !ticks) || ticks > limit) {
+      throw std::runtime_error("Invalid hit effect for " + name);
+    }
+    move.on_hit = HitEffect{ static_cast<std::uint32_t>(damage),
+                             hit.value("reaction", "standing"),
+                             stun,
+                             push,
+                             ticks };
+  }
+  return move;
+}
+
 } // namespace
 
 MoveId
@@ -62,6 +124,26 @@ FighterDefinition::FighterDefinition(SpriteSheet& sheet,
                              move_path);
   }
 
+  // A reaction belongs to the defender. Its duration comes from the hit.
+  auto add_reaction = [&](const std::string& kind, const std::string& tag) {
+    const auto* clip = sheet.get_animation(tag);
+    if (!clip || !clip->num_frames()) {
+      throw std::runtime_error("Missing or empty reaction animation " + tag);
+    }
+    reactions.insert_or_assign(
+      kind, MoveDefinition{ tag, clip, 0, false, {}, {}, std::nullopt });
+  };
+  add_reaction("standing", "hitstun");
+  if (data.contains("reactions")) {
+    if (!data.at("reactions").is_object()) {
+      throw std::runtime_error(
+        "Expected reaction type to animation mapping in " + move_path);
+    }
+    for (const auto& [kind, tag] : data.at("reactions").items()) {
+      add_reaction(kind, tag.get<std::string>());
+    }
+  }
+
   // Register every move before resolving names so forward references work.
   for (const auto& entry : definitions) {
     auto name = entry.at("name").get<std::string>();
@@ -69,30 +151,7 @@ FighterDefinition::FighterDefinition(SpriteSheet& sheet,
         std::ranges::find(moves, name, &MoveDefinition::name) != moves.end()) {
       throw std::runtime_error("Empty or duplicate move name: " + name);
     }
-    auto tag = entry.at("animation").get<std::string>();
-    const auto* clip = sheet.get_animation(tag);
-    if (!clip || clip->num_frames() == 0) {
-      throw std::runtime_error("Missing or empty animation " + tag + " for " +
-                               name);
-    }
-    for (std::size_t i = 0; i < clip->num_frames(); ++i) {
-      if (clip->frame(i).duration <= 0) {
-        throw std::runtime_error("Nonpositive frame duration in " + tag);
-      }
-    }
-    const auto duration = unsigned_value(entry.at("duration_ticks"), name);
-    const auto damage =
-      entry.contains("damage") ? unsigned_value(entry.at("damage"), name) : 0;
-    if (!duration || duration > std::numeric_limits<Tick>::max() / 1000 ||
-        damage > std::numeric_limits<std::uint32_t>::max()) {
-      throw std::runtime_error("Invalid duration or damage for " + name);
-    }
-    moves.push_back({ name,
-                      clip,
-                      static_cast<std::uint32_t>(damage),
-                      duration,
-                      entry.value("auto_facing", false),
-                      {} });
+    moves.push_back(read_move(sheet, entry));
   }
 
   neutral = move_id(data.at("neutral"));

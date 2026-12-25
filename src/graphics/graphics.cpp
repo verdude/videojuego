@@ -43,14 +43,18 @@ Graphics::get_renderer() const
 }
 
 void
-Graphics::debug(const char* message, bool clear)
+Graphics::text(float x, float y, const char* message)
 {
-  if (clear) {
-    SDL_SetRenderDrawColor(renderer.r, 0, 0, 0, SDL_ALPHA_OPAQUE);
-    SDL_RenderClear(renderer.r);
-  }
   SDL_SetRenderDrawColor(renderer.r, 255, 255, 255, SDL_ALPHA_OPAQUE);
-  SDL_RenderDebugText(renderer.r, 100, 100, message);
+  SDL_RenderDebugText(renderer.r, x, y, message);
+}
+
+void
+Graphics::outline(Rect box, SDL_Color color)
+{
+  SDL_SetRenderDrawColor(renderer.r, color.r, color.g, color.b, color.a);
+  const SDL_FRect rect{ box.x, box.y, box.w, box.h };
+  SDL_RenderRect(renderer.r, &rect);
 }
 
 void
@@ -71,13 +75,11 @@ Graphics::render_texture(const AnimationFrame* f, const Rect* dest, bool flip)
 {
   SDL_FRect src{ float(f->x), float(f->y), float(f->w), float(f->h) };
   SDL_FRect sdl_dest{ dest->x, dest->y, dest->w, dest->h };
-  SDL_RenderTextureRotated(
-  renderer.r,
-  f->texture->texture,
-  &src,
-  &sdl_dest,
-  0.0,
-  nullptr,
-  flip ? SDL_FLIP_HORIZONTAL : SDL_FLIP_NONE
-);
+  SDL_RenderTextureRotated(renderer.r,
+                           f->texture->texture,
+                           &src,
+                           &sdl_dest,
+                           0.0,
+                           nullptr,
+                           flip ? SDL_FLIP_HORIZONTAL : SDL_FLIP_NONE);
 }

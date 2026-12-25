@@ -104,7 +104,8 @@ CommandRecognizer::extends(CommandId longer, CommandId prefix) const
 
 std::vector<CommandEvent>
 CommandRecognizer::recognize(RecognitionState& state,
-                             const InputController& input,
+                             const Held& held,
+                             std::span<const Input> edges,
                              Facing facing,
                              Tick tick) const
 {
@@ -117,8 +118,6 @@ CommandRecognizer::recognize(RecognitionState& state,
       "Recognition requires one update per increasing tick");
   }
   state.last_tick = tick;
-  const auto& held = input.get_held();
-  const auto& edges = input.get_commands();
   std::vector<CommandEvent> matches;
 
   // Advance existing prefixes first. A new prefix cannot consume the same

@@ -1,5 +1,19 @@
 #include "move.hpp"
 
+int
+Motion::delta(Tick elapsed) const
+{
+  if (!ticks.contains(elapsed)) {
+    return 0;
+  }
+  // Difference of cumulative distances avoids truncation drift. Signed
+  // division rounds towards zero, so mirrored moves stay symmetric.
+  const auto i = static_cast<std::int64_t>(elapsed - ticks.begin);
+  const auto n = static_cast<std::int64_t>(ticks.end - ticks.begin);
+  const auto d = static_cast<std::int64_t>(distance_px) * subpixels;
+  return static_cast<int>((i + 1) * d / n - i * d / n);
+}
+
 const AnimationFrame&
 MoveState::frame() const
 {
